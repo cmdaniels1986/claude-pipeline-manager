@@ -91,6 +91,8 @@ export function TerminalPane({
           model: pane.model,
           color: pane.color,
           dangerous: pane.dangerous,
+          logging: pane.logging,
+          label: pane.renamed ? pane.label : undefined,
           cols: term.cols,
           rows: term.rows
         })
@@ -170,12 +172,16 @@ export function TerminalPane({
   }
 
   const restart = (): void => {
+    // the ended session is finished with: release it (and delete its log file)
+    if (pane.termId) void window.api.termDispose(pane.termId)
     addPane({
       cwd: pane.cwd,
       agentName: pane.agentName,
       model: pane.model,
       color: pane.color,
-      dangerous: pane.dangerous
+      dangerous: pane.dangerous,
+      logging: pane.logging,
+      label: pane.renamed ? pane.label : undefined
     })
     removePane(pane.paneId)
   }
@@ -197,6 +203,15 @@ export function TerminalPane({
             {pane.label}
             <span className="terminal-pane-cwd"> — {pane.cwd}</span>
           </span>
+          {pane.logging && pane.termId && (
+            <button
+              className="icon-button log-button"
+              onClick={() => void window.api.logOpen(pane.termId!)}
+              title="Live logging is on — open the log window"
+            >
+              📜
+            </button>
+          )}
           <button className="icon-button" onClick={close} title="Close terminal">
             ✕
           </button>

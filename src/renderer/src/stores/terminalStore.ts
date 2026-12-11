@@ -16,6 +16,8 @@ export interface PaneRec {
   model?: string
   color?: string
   dangerous?: boolean
+  /** live logging on: 📜 on the tab opens the log window */
+  logging?: boolean
   termId?: string
   label: string
   /** true once the user has hand-named this tab, so setLive won't overwrite it */
@@ -50,8 +52,13 @@ interface TerminalStore {
     model?: string
     color?: string
     dangerous?: boolean
+    logging?: boolean
+    /** tab name typed in the New Terminal dialog (blank = default name) */
+    label?: string
   }) => void
-  adoptPane: (opts: { termId: string; label: string; cwd: string; color?: string }) => void
+  adoptPane: (opts: { termId: string; label: string; cwd: string; color?: string; logging?: boolean }) => void
+  /** live logging was turned on/off for a terminal */
+  setLogging: (termId: string, logging: boolean) => void
   setActive: (paneId: string) => void
   /** flip a terminal's "Claude is working" state (drives the spinning tab icon) */
   setBusy: (termId: string, busy: boolean) => void
@@ -106,7 +113,9 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
             model: opts.model,
             color: opts.color,
             dangerous: opts.dangerous,
-            label: opts.agentName ?? 'claude',
+            logging: opts.logging,
+            label: opts.label?.trim() || opts.agentName || 'claude',
+            renamed: !!opts.label?.trim(),
             status: 'starting' as const
           }
         ],
@@ -128,6 +137,7 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
             termId: opts.termId,
             label: opts.label,
             color: opts.color,
+            logging: opts.logging,
             status: 'live' as const
           }
         ],
@@ -135,6 +145,10 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
       }
     }),
   setActive: (paneId) => set({ activePaneId: paneId }),
+  setLogging: (termId, logging) =>
+    set((s) => ({
+      panes: s.panes.map((p) => (p.termId === termId ? { ...p, logging } : p))
+    })),
   setBusy: (termId, busy) =>
     set((s) => ({
       panes: s.panes.map((p) => (p.termId === termId ? { ...p, busy } : p))
@@ -235,6 +249,7 @@ if (typeof window !== 'undefined' && window.api) {
   })
   window.api.onResumeChanged((state) => useTerminalStore.getState().setResume(state))
   window.api.onTermResumed((termId) => useTerminalStore.getState().setResumedLive(termId))
+  window.api.onTermLogging(({ termId, logging }) => useTerminalStore.getState().setLogging(termId, logging))
   void window.api.resumeGet().then((states) => {
     const store = useTerminalStore.getState()
     for (const s of states) store.setResume(s)

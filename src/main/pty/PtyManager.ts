@@ -11,6 +11,8 @@ interface TermRec {
   color?: string
   /** user-chosen tab name (right-click → rename); overrides the derived label */
   customLabel?: string
+  /** live logging on (SessionLogger owns the file; this is just the flag) */
+  logging: boolean
   alive: boolean
   /** original launch options, kept so the session can be relaunched with --resume */
   opts: CreateTermOptions
@@ -42,6 +44,8 @@ export class PtyManager {
       cwd: opts.cwd,
       agentName: opts.agentName,
       color: opts.color,
+      customLabel: opts.label?.trim() || undefined,
+      logging: !!opts.logging,
       alive: true,
       opts
     }
@@ -72,6 +76,11 @@ export class PtyManager {
   setLabel(termId: string, label: string): void {
     const rec = this.terms.get(termId)
     if (rec) rec.customLabel = label.trim() || undefined
+  }
+
+  setLogging(termId: string, on: boolean): void {
+    const rec = this.terms.get(termId)
+    if (rec) rec.logging = on
   }
 
   /** Recolor a terminal's tab; null/undefined clears back to no accent. */
@@ -170,7 +179,8 @@ export class PtyManager {
       cwd: rec.cwd,
       agentName: rec.agentName,
       color: rec.color,
-      alive: rec.alive
+      alive: rec.alive,
+      logging: rec.logging
     }
   }
 }

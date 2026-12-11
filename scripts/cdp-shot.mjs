@@ -17,7 +17,7 @@ const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).jso
 const pages = targets.filter((t) => t.type === 'page' && /^http:\/\/localhost:\d+\//.test(t.url))
 const target = matchStr
   ? pages.find((t) => t.url.includes(matchStr))
-  : pages.find((t) => !t.url.includes('graph') && !t.url.includes('/term/') && !t.url.includes('/preview'))
+  : pages.find((t) => !t.url.includes('graph') && !t.url.includes('/term/') && !t.url.includes('/log/') && !t.url.includes('/preview'))
 if (!target) {
   console.error('No matching renderer target. Targets:', pages.map((p) => p.url))
   process.exit(1)

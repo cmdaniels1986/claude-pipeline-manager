@@ -202,6 +202,8 @@ export interface TermInfo {
   agentName?: string
   color?: string
   alive: boolean
+  /** live logging is on for this terminal (📜 on its tab) */
+  logging?: boolean
 }
 
 export interface CreateTermOptions {
@@ -211,8 +213,22 @@ export interface CreateTermOptions {
   color?: string
   /** launch with --dangerously-skip-permissions (no permission prompts) */
   dangerous?: boolean
+  /** write a readable live log of this session to a file (deleted when the terminal closes) */
+  logging?: boolean
+  /** tab name chosen in the New Terminal dialog */
+  label?: string
   cols: number
   rows: number
+}
+
+// ---- live logging ------------------------------------------------------------
+export type LogEntryKind = 'you' | 'claude' | 'tool' | 'error' | 'turn' | 'info'
+
+/** One readable line in a terminal's live log. */
+export interface LogEntry {
+  time: number
+  kind: LogEntryKind
+  text: string
 }
 
 /** tab/agent accent colors offered in the New Terminal dialog */

@@ -70,10 +70,43 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
   const [menu, setMenu] = useState<{ x: number; y: number; paneId: string } | null>(null)
   const [renameText, setRenameText] = useState('')
   const renameRef = useRef<HTMLInputElement>(null)
+  // double-click → rename right in the tab
+  const [inline, setInline] = useState<{ paneId: string; text: string } | null>(null)
+  const inlineRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (menu) renameRef.current?.select()
   }, [menu])
+
+  useEffect(() => {
+    if (inline) {
+      inlineRef.current?.focus()
+      inlineRef.current?.select()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inline?.paneId])
+
+  const applyName = (pane: PaneRec, text: string): void => {
+    const name = text.trim()
+    if (name && name !== pane.label) {
+      renamePane(pane.paneId, name)
+      if (pane.termId) void window.api.termSetLabel(pane.termId, name)
+    }
+  }
+
+  const commitInline = (): void => {
+    if (!inline) return
+    const pane = panes.find((p) => p.paneId === inline.paneId)
+    if (pane) applyName(pane, inline.text)
+    setInline(null)
+  }
+
+  const setLogging = (pane: PaneRec, on: boolean): void => {
+    if (!pane.termId) return
+    void window.api.logSetEnabled(pane.termId, on).then((r) => {
+      if (r.ok && on) void window.api.logOpen(pane.termId!)
+    })
+  }
 
   const openMenu = (e: React.MouseEvent, pane: PaneRec): void => {
     e.preventDefault()
@@ -93,11 +126,7 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
   }
 
   const commitRename = (pane: PaneRec): void => {
-    const name = renameText.trim()
-    if (name && name !== pane.label) {
-      renamePane(pane.paneId, name)
-      if (pane.termId) void window.api.termSetLabel(pane.termId, name)
-    }
+    applyName(pane, renameText)
     setMenu(null)
   }
 
@@ -134,15 +163,19 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
           const liveModel = pane.termId ? usage[pane.termId]?.model : undefined
           const shownModel = liveModel ?? pane.model ?? globalModel
           const model = modelLabel(shownModel)
+          const editing = inline?.paneId === pane.paneId
           return (
             <div
               key={pane.paneId}
               className={`tab${active ? ' active' : ''}${pane.color ? ' colored' : ''}`}
               style={tabStyle(pane.color, active)}
               title={pane.cwd}
-              draggable
+              draggable={!editing}
               onClick={() => setActive(pane.paneId)}
-              onDoubleClick={(e) => openMenu(e, pane)}
+              onDoubleClick={(e) => {
+                e.preventDefault()
+                setInline({ paneId: pane.paneId, text: pane.label })
+              }}
               onContextMenu={(e) => openMenu(e, pane)}
               onDragEnd={(e) => {
                 // dropped outside the app window → pop the terminal out
@@ -160,9 +193,42 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
               ) : (
                 <span className="tab-dot" style={{ background: STATUS_DOT[pane.status] }} />
               )}
-              <span className="tab-label" title={workedOn}>
-                {pane.label}
-              </span>
+              {editing ? (
+                <input
+                  ref={inlineRef}
+                  className="tab-inline-rename"
+                  value={inline.text}
+                  maxLength={60}
+                  spellCheck={false}
+                  size={Math.max(8, Math.min(inline.text.length + 1, 40))}
+                  onChange={(e) => setInline({ paneId: pane.paneId, text: e.target.value })}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onBlur={commitInline}
+                  onKeyDown={(e) => {
+                    e.stopPropagation()
+                    if (e.key === 'Enter') commitInline()
+                    else if (e.key === 'Escape') setInline(null)
+                  }}
+                />
+              ) : (
+                <span className="tab-label" title={`${workedOn}\n(double-click to rename)`}>
+                  {pane.label}
+                </span>
+              )}
+              {pane.logging && pane.termId && (
+                <button
+                  className="icon-button tab-log"
+                  title="Live logging is on — open the log window"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void window.api.logOpen(pane.termId!)
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  📜
+                </button>
+              )}
               {model && (
                 <span
                   className="tab-model"
@@ -216,7 +282,15 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
 
       {menu && menuPane && (
         <>
-          <div className="context-menu-backdrop" onClick={() => setMenu(null)} onContextMenu={() => setMenu(null)} />
+          {/* clicking away keeps what was typed (Escape cancels) */}
+          <div
+            className="context-menu-backdrop"
+            onClick={() => commitRename(menuPane)}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              commitRename(menuPane)
+            }}
+          />
           <div className="context-menu" style={{ left: menu.x, top: menu.y }}>
             <div className="context-menu-title">Rename tab</div>
             <input
@@ -252,6 +326,37 @@ export function TerminalTabs({ onNewTerminal }: { onNewTerminal: () => void }): 
               </button>
             </div>
             <div className="context-menu-divider" />
+            {menuPane.logging ? (
+              <>
+                <button
+                  onClick={() => {
+                    commitRename(menuPane)
+                    if (menuPane.termId) void window.api.logOpen(menuPane.termId)
+                  }}
+                >
+                  📜 Open log window
+                </button>
+                <button
+                  onClick={() => {
+                    commitRename(menuPane)
+                    setLogging(menuPane, false)
+                  }}
+                  title="Stops logging and deletes the log file"
+                >
+                  📜 Turn off live logging
+                </button>
+              </>
+            ) : (
+              <button
+                disabled={!menuPane.termId}
+                onClick={() => {
+                  commitRename(menuPane)
+                  setLogging(menuPane, true)
+                }}
+              >
+                📜 Turn on live logging
+              </button>
+            )}
             <button
               disabled={menuPane.status !== 'live'}
               onClick={() => {

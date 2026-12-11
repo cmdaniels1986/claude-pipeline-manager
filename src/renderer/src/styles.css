@@ -2319,3 +2319,218 @@ button.shared-mem-entry:hover {
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* ---- Windows dropdown (top bar) ------------------------------------------------ */
+.windows-menu {
+  position: relative;
+}
+.windows-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 70;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: 0 0 30px rgba(47, 230, 214, 0.1), 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.windows-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 7px 10px 7px 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: none;
+  color: var(--text);
+  white-space: nowrap;
+}
+.windows-menu-list button:hover {
+  background: rgba(47, 230, 214, 0.1);
+  box-shadow: none;
+}
+.windows-menu-list button:disabled {
+  color: var(--text-mute);
+  cursor: default;
+}
+.windows-menu-check {
+  width: 14px;
+  color: var(--accent);
+  text-align: center;
+  flex: 0 0 auto;
+}
+
+/* ---- live logging ------------------------------------------------------------ */
+.log-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.log-check input {
+  width: auto;
+  margin-top: 2px;
+}
+.log-check.armed {
+  border-color: var(--accent);
+  background: rgba(47, 230, 214, 0.07);
+}
+.tab-log,
+.log-button {
+  padding: 0 2px;
+  border: none;
+  font-size: 12px;
+  line-height: 1;
+  background: transparent;
+  box-shadow: none;
+  flex: 0 0 auto;
+}
+.tab-log:hover,
+.log-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.tab-inline-rename {
+  font-size: 12px;
+  padding: 1px 4px;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  outline: none;
+}
+
+/* the separate log window */
+.log-window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.log-header {
+  height: 34px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* leave room for the native min/max/close buttons painted over the right side */
+  padding: 0 150px 0 12px;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.log-header button {
+  -webkit-app-region: no-drag;
+  background: transparent;
+  padding: 2px 9px;
+  font-size: 11px;
+  box-shadow: none;
+}
+.log-header button:hover {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+.log-title {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log-sub {
+  font-size: 11px;
+  opacity: 0.75;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.log-note {
+  font-size: 11px;
+  opacity: 0.85;
+}
+.log-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 18px;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.log-empty {
+  color: var(--text-dim);
+  padding: 20px 4px;
+}
+.log-row {
+  display: grid;
+  grid-template-columns: 64px 54px 1fr;
+  gap: 6px;
+  padding: 1px 0;
+}
+.log-time {
+  color: var(--text-mute);
+}
+.log-who {
+  color: var(--text-dim);
+}
+.log-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-you {
+  margin-top: 8px;
+}
+.log-you .log-who,
+.log-you .log-text {
+  color: var(--log-accent);
+  font-weight: 600;
+}
+.log-claude {
+  margin-top: 4px;
+}
+.log-claude .log-who {
+  color: var(--text);
+}
+.log-claude .log-text {
+  color: #eafbf7;
+}
+.log-tool .log-text {
+  color: var(--text-dim);
+}
+.log-error .log-who,
+.log-error .log-text {
+  color: var(--danger);
+}
+.log-turn {
+  display: flex;
+  align-items: center;
+  margin: 8px 0 4px;
+  color: var(--text-mute);
+  font-size: 11px;
+}
+.log-turn::before,
+.log-turn::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--log-accent) 30%, transparent);
+}
+.log-turn span {
+  padding: 0 10px;
+}
+.log-follow {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  border: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}

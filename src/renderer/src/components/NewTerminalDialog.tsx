@@ -22,6 +22,8 @@ export function NewTerminalDialog({
   const [model, setModel] = useState('')
   const [color, setColor] = useState<string>(AGENT_COLORS[paneCount % AGENT_COLORS.length])
   const [dangerous, setDangerous] = useState(false)
+  const [logging, setLogging] = useState(false)
+  const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const refreshAgents = (): void => {
@@ -55,7 +57,9 @@ export function NewTerminalDialog({
       agentName: agentChoice !== NO_AGENT && agentChoice !== NEW_AGENT ? agentChoice : undefined,
       model: model.trim() || undefined,
       color,
-      dangerous
+      dangerous,
+      logging,
+      label: name.trim() || undefined
     })
     onClose()
   }
@@ -67,6 +71,19 @@ export function NewTerminalDialog({
 
         <label>Project</label>
         <p className="modal-note project-context">📁 {projectName ?? 'No project — create one first'}</p>
+
+        <label>Name (optional)</label>
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') launch()
+          }}
+          placeholder="What is this terminal working on? e.g. Delilah boss fight"
+          maxLength={60}
+          spellCheck={false}
+        />
 
         <label>Agent</label>
         <select value={agentChoice} onChange={(e) => setAgentChoice(e.target.value)}>
@@ -122,6 +139,18 @@ export function NewTerminalDialog({
             <span className="danger-sub">
               Skips all permission prompts (--dangerously-skip-permissions). This session can edit
               files and run commands with no confirmation — only for folders you trust.
+            </span>
+          </span>
+        </label>
+
+        <label className={`log-check${logging ? ' armed' : ''}`}>
+          <input type="checkbox" checked={logging} onChange={(e) => setLogging(e.target.checked)} />
+          <span>
+            📜 Enable live logging
+            <span className="danger-sub">
+              Writes a readable log of what this terminal does (your prompts, each step Claude takes, its
+              replies) to a file. Click 📜 on the tab to watch it in its own window. The file is deleted
+              when you close the terminal.
             </span>
           </span>
         </label>

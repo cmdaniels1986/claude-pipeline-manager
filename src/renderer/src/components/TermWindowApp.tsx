@@ -11,6 +11,7 @@ export default function TermWindowApp(): React.JSX.Element {
   const label = params.get('label') ?? 'claude'
   const cwd = params.get('cwd') ?? ''
   const color = params.get('color') ?? undefined
+  const logging = params.get('logging') === '1'
 
   const adoptPane = useTerminalStore((s) => s.adoptPane)
   const pane = useTerminalStore((s) => s.panes.find((p) => p.termId === termId))
@@ -19,7 +20,7 @@ export default function TermWindowApp(): React.JSX.Element {
 
   useEffect(() => {
     if (!termId) return
-    adoptPane({ termId, label, cwd, color })
+    adoptPane({ termId, label, cwd, color, logging })
     // claim AFTER the pane mounted so no output slips past the buffer
     void window.api.termClaim(termId)
     // eslint-disable-next-line react-hooks/exhaustive-deps

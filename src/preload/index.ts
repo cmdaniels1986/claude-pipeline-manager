@@ -14,6 +14,7 @@ import type {
   GoalStatus,
   GraphChangedPayload,
   GraphState,
+  LogEntry,
   MemoryImportResult,
   MemoryScan,
   PreviewReload,
@@ -66,8 +67,21 @@ const api = {
   onTermExit: subscribe<{ termId: string; exitCode: number }>('term:exit'),
   onTermUsage: subscribe<TermUsage>('term:usage'),
   onTermActivity: subscribe<{ termId: string; busy: boolean }>('term:activity'),
-  onTermAdopt: subscribe<{ termId: string; label: string; cwd: string; color?: string }>('term:adopt'),
+  onTermAdopt: subscribe<{ termId: string; label: string; cwd: string; color?: string; logging?: boolean }>(
+    'term:adopt'
+  ),
   onTermResumed: subscribe<string>('term:resumed'),
+  onTermLogging: subscribe<{ termId: string; logging: boolean }>('term:logging'),
+
+  // live logging (per-terminal readable log + its own window)
+  logOpen: (termId: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('log:open', termId),
+  logHistory: (termId: string): Promise<{ entries: LogEntry[]; filePath: string } | null> =>
+    ipcRenderer.invoke('log:history', termId),
+  logSetEnabled: (termId: string, on: boolean): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('log:setEnabled', { termId, on }),
+  logReveal: (termId: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('log:reveal', termId),
+  onLogEntries: subscribe<{ termId: string; entries: LogEntry[] }>('log:entries'),
+  onLogMeta: subscribe<{ termId: string; label?: string; color?: string }>('log:meta'),
 
   // agents
   agentsList: (): Promise<AgentInfo[]> => ipcRenderer.invoke('agents:list'),

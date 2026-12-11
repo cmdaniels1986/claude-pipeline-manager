@@ -8,6 +8,7 @@ import { PreviewDock } from './components/PreviewDock'
 import { ProjectSwitcher } from './components/ProjectSwitcher'
 import { TaskDock } from './components/TaskDock'
 import { TerminalTabs } from './components/TerminalTabs'
+import { WindowsMenu } from './components/WindowsMenu'
 import { sessionBadge, sessionTotals } from './components/usageFormat'
 import { usePreviewStore } from './stores/previewStore'
 import { useTerminalStore } from './stores/terminalStore'
@@ -48,7 +49,7 @@ export default function App(): React.JSX.Element {
     void window.api.reconcileTerminals().then((terms) => {
       const store = useTerminalStore.getState()
       for (const t of terms) {
-        store.adoptPane({ termId: t.termId, label: t.label, cwd: t.cwd, color: t.color })
+        store.adoptPane({ termId: t.termId, label: t.label, cwd: t.cwd, color: t.color, logging: t.logging })
         void window.api.termClaim(t.termId)
       }
     })
@@ -122,54 +123,58 @@ export default function App(): React.JSX.Element {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <span className="app-title">Claude Pipeline Manager</span>
         <ProjectSwitcher projects={projects} activeId={activeId} />
         <button className="primary" onClick={() => setDialogOpen(true)}>
           ＋ New Terminal
         </button>
-        <button
-          className={rightView === 'graph' ? 'toggled' : ''}
-          onClick={() => setRightView((v) => (v === 'graph' ? null : 'graph'))}
-          title={rightView === 'graph' ? 'Hide the graph panel' : 'Show the pipeline graph'}
-        >
-          🗺 Pipeline Graph
-        </button>
-        <button
-          className={rightView === 'tasks' ? 'toggled' : ''}
-          onClick={() => setRightView((v) => (v === 'tasks' ? null : 'tasks'))}
-          title={rightView === 'tasks' ? 'Hide the tasks panel' : 'Show goals & tasks'}
-        >
-          ✓ Goals &amp; Tasks
-        </button>
-        <button
-          className={rightView === 'preview' ? 'toggled' : ''}
-          onClick={() => setRightView((v) => (v === 'preview' ? null : 'preview'))}
-          title={
-            rightView === 'preview'
-              ? 'Hide the live preview'
-              : previewUrl
-                ? `Show the live preview (${previewUrl})`
-                : 'Show the live web preview — a browser for whatever dev server your terminals run'
-          }
-        >
-          🖥 Live Preview{previewUrl && rightView !== 'preview' ? <span className="preview-dot" /> : null}
-        </button>
-        <button
-          onClick={() => void runLoginCheck()}
-          disabled={login?.checking}
-          title="Test that Claude is logged in on this machine"
-        >
-          🔑 {login?.checking ? 'Checking…' : 'Check login'}
-        </button>
+        <WindowsMenu
+          items={[
+            {
+              key: 'graph',
+              label: '🗺 Pipeline Graph',
+              checked: rightView === 'graph',
+              title: rightView === 'graph' ? 'Hide the graph panel' : 'Show the pipeline graph',
+              onSelect: () => setRightView((v) => (v === 'graph' ? null : 'graph'))
+            },
+            {
+              key: 'tasks',
+              label: '📋 Goals & Tasks',
+              checked: rightView === 'tasks',
+              title: rightView === 'tasks' ? 'Hide the tasks panel' : 'Show goals & tasks',
+              onSelect: () => setRightView((v) => (v === 'tasks' ? null : 'tasks'))
+            },
+            {
+              key: 'preview',
+              label: '🖥 Live Preview',
+              checked: rightView === 'preview',
+              dot: !!previewUrl && rightView !== 'preview',
+              title:
+                rightView === 'preview'
+                  ? 'Hide the live preview'
+                  : previewUrl
+                    ? `Show the live preview (${previewUrl})`
+                    : 'Show the live web preview — a browser for whatever dev server your terminals run',
+              onSelect: () => setRightView((v) => (v === 'preview' ? null : 'preview'))
+            },
+            {
+              key: 'memory',
+              label: '🧠 Memory',
+              checked: showMemory,
+              title: 'Check which memory banks are loaded into your terminals',
+              onSelect: () => setShowMemory((v) => !v)
+            },
+            { key: 'div', divider: true },
+            {
+              key: 'login',
+              label: login?.checking ? '🔑 Checking login…' : '🔑 Check login',
+              disabled: !!login?.checking,
+              title: 'Test that Claude is logged in on this machine',
+              onSelect: () => void runLoginCheck()
+            }
+          ]}
+        />
         <button onClick={() => void checkUpdates()} disabled={checking} title="Check GitHub for a newer version now">
           ⟳ {checking ? 'Checking…' : 'Updates'}
-        </button>
-        <button
-          className={showMemory ? 'toggled' : ''}
-          onClick={() => setShowMemory((v) => !v)}
-          title="Check which memory banks are loaded into your terminals"
-        >
-          🧠 Memory
         </button>
         <span className="spacer" />
         {totals.terminals > 0 && (

@@ -24,16 +24,21 @@ import { CostAdvisor } from './usage/CostAdvisor'
 import { ContextStore } from './context/ContextStore'
 import { scanMemoryBanks } from './memoryScan'
 import { MemorySources } from './sharedMemory'
-import { buildUserMemoryBlock, userMemoryPaths } from './userMemory'
+import { buildUserMemoryBlock, claudeConfigDir, userMemoryPaths } from './userMemory'
+import { SessionLogger } from './logging/SessionLogger'
 import {
   broadcast,
+  closeLogWindow,
   closeTerminalWindow,
   createMainWindow,
   getMainWindow,
   isTerminalPoppedOut,
   openGraphWindow,
+  openLogWindow,
   openPreviewWindow,
-  openTerminalWindow
+  openTerminalWindow,
+  sendToLogWindow,
+  updateLogWindow
 } from './windows'
 
 if (!app.isPackaged) {
@@ -77,6 +82,7 @@ let resumeManager: ResumeManager
 let activityMonitor: ActivityMonitor | null = null
 let mcpServer: GraphMcpServer
 let previewManager: PreviewManager
+let sessionLogger: SessionLogger
 /** which renderer window currently hosts each terminal's UI */
 const termHosts = new Map<string, Electron.WebContents>()
 
@@ -242,6 +248,7 @@ function registerIpc(): void {
     refreshProtocolFile()
     const info = ptyManager.create(opts)
     termHosts.set(info.termId, e.sender)
+    if (opts.logging) sessionLogger.start(info.termId, info.cwd, info.label)
     usageTracker.track(info.termId)
     return info
   })
@@ -251,7 +258,7 @@ function registerIpc(): void {
   ipcMain.handle('term:popout', (_e, { termId }: { termId: string }) => {
     const info = ptyManager.list().find((t) => t.termId === termId)
     if (!info?.alive) throw new Error('Terminal is not running')
-    openTerminalWindow(termId, info.label, info.cwd, info.color, () => {
+    openTerminalWindow(termId, info.label, info.cwd, info.color, !!info.logging, () => {
       // window closed: if the session is still alive, hand it back to the main
       // window as a tab instead of killing it
       const current = ptyManager.list().find((t) => t.termId === termId)
@@ -263,7 +270,8 @@ function registerIpc(): void {
           termId,
           label: current.label,
           cwd: current.cwd,
-          color: current.color
+          color: current.color,
+          logging: current.logging
         })
       } else {
         ptyManager.dispose(termId)
@@ -301,12 +309,48 @@ function registerIpc(): void {
     usageTracker.untrack(termId)
     costAdvisor.untrack(termId)
     closeTerminalWindow(termId)
+    // closing a terminal deletes its live log file from disk
+    sessionLogger.stop(termId, true)
+    closeLogWindow(termId)
   })
   ipcMain.handle('term:setLabel', (_e, { termId, label }: { termId: string; label: string }) => {
     ptyManager.setLabel(termId, label)
+    updateLogWindow(termId, label.trim() || undefined, undefined)
   })
   ipcMain.handle('term:setColor', (_e, { termId, color }: { termId: string; color: string | null }) => {
     ptyManager.setColor(termId, color)
+    updateLogWindow(termId, undefined, color ?? '')
+  })
+
+  // ---- live logging ----------------------------------------------------------
+  ipcMain.handle('log:open', (_e, termId: string) => {
+    const info = ptyManager.list().find((t) => t.termId === termId)
+    if (!info || !sessionLogger.isLogging(termId)) {
+      return { ok: false as const, error: 'Logging is off for this terminal' }
+    }
+    openLogWindow(termId, info.label, info.color)
+    return { ok: true as const }
+  })
+  ipcMain.handle('log:history', (_e, termId: string) => sessionLogger.history(termId))
+  ipcMain.handle('log:setEnabled', (_e, { termId, on }: { termId: string; on: boolean }) => {
+    const info = ptyManager.list().find((t) => t.termId === termId)
+    if (!info) return { ok: false as const, error: 'Unknown terminal' }
+    if (on) {
+      sessionLogger.start(termId, info.cwd, info.label)
+    } else {
+      // turning logging off deletes the file, same as closing the terminal
+      sessionLogger.stop(termId, true)
+      closeLogWindow(termId)
+    }
+    ptyManager.setLogging(termId, on)
+    broadcast('term:logging', { termId, logging: on })
+    return { ok: true as const }
+  })
+  ipcMain.handle('log:reveal', (_e, termId: string) => {
+    const path = sessionLogger.filePath(termId)
+    if (!path || !existsSync(path)) return { ok: false, error: 'No log file' }
+    shell.showItemInFolder(path)
+    return { ok: true }
   })
   ipcMain.handle('term:list', () => ptyManager.list())
   // live terminals the main window should re-adopt after a renderer reload
@@ -727,6 +771,14 @@ app.whenReady().then(async () => {
   })
   await usageTracker.start()
 
+  // live logging: readable per-terminal logs built from each session's transcript
+  sessionLogger = new SessionLogger({
+    logsDir: userDataPath('logs'),
+    transcriptsRoot: join(claudeConfigDir(), 'projects'),
+    onEntries: (termId, entries) => sendToLogWindow(termId, 'log:entries', { termId, entries })
+  })
+  sessionLogger.sweep()
+
   ptyManager = new PtyManager({
     claudeExePath: claudeInfo.exePath,
     hasAppendSystemPromptFile: claudeInfo.hasAppendSystemPromptFile,
@@ -807,6 +859,8 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   ptyManager?.disposeAll()
+  // every terminal closes with the app, so their log files go too
+  sessionLogger?.stopAll(true)
   resumeManager?.disposeAll()
   activityMonitor?.dispose()
   graphStore?.dispose()

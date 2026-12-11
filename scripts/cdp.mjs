@@ -22,7 +22,7 @@ const pages = targets.filter((t) => t.type === 'page' && /^http:\/\/localhost:\d
 const target = matchStr
   ? pages.find((t) => t.url.includes(matchStr))
   : pages.find((t) =>
-      wantGraphWindow ? t.url.includes('graph') : !t.url.includes('graph') && !t.url.includes('/term/')
+      wantGraphWindow ? t.url.includes('graph') : !t.url.includes('graph') && !t.url.includes('/term/') && !t.url.includes('/log/')
     )
 if (!target) {
   console.error('No matching renderer target. Targets:', pages.map((p) => p.url))
