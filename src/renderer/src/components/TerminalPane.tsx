@@ -57,6 +57,23 @@ export function TerminalPane({
     term.loadAddon(new Unicode11Addon())
     term.unicode.activeVersion = '11'
     term.open(host)
+    // xterm sends most keys on keydown but leaves Space and A-Z to the keypress that
+    // follows. The window can stop getting keypress events (seen after the PC wakes),
+    // and then only those keys go missing; the graph's hold-Space-to-pan shortcut also
+    // cancels Shift+Space. So type them on keydown too, like every other key.
+    let afterDeadKey = false
+    term.attachCustomKeyEventHandler((ev) => {
+      if (ev.type !== 'keydown' || ['Shift', 'CapsLock'].includes(ev.key)) return true
+      // the character after a dead key (´ then E = É) is only known at keypress
+      const accented = afterDeadKey
+      afterDeadKey = ev.key === 'Dead'
+      if (accented || ev.isComposing || ev.keyCode === 229) return true
+      if (ev.ctrlKey || ev.altKey || ev.metaKey || !/^[A-Z ]$/.test(ev.key)) return true
+      ev.preventDefault() // no keypress, or it would be typed twice
+      ev.stopPropagation()
+      term.input(ev.key, true)
+      return false
+    })
     try {
       const webgl = new WebglAddon()
       webgl.onContextLoss(() => webgl.dispose())
